@@ -1,0 +1,522 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOptionalValidId(data, field) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= 128 && (data[field] == '' || isValidId(data[field])));
+    }
+
+    function isNonNegNumber(v) {
+      return (v is int || v is float) && v >= 0;
+    }
+
+    function isOwner(data) {
+      return isSignedIn() && data.ownerId == request.auth.uid;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isBoundedStringList(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 120));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Synced with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidEquipment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'assetTag', 'name', 'category', 'model', 'serialNumber',
+          'dailyRate', 'weekendRate', 'weeklyRate', 'securityDeposit',
+          'status', 'condition', 'accessories', 'imageUrl', 'notes',
+          'totalRentals', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'assetTag', 'name', 'category', 'model', 'serialNumber',
+          'dailyRate', 'weekendRate', 'weeklyRate', 'securityDeposit',
+          'status', 'condition', 'accessories', 'imageUrl', 'photoMediaId', 'notes',
+          'totalRentals', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.assetTag, 2, 32)
+        && isBoundedString(data.name, 2, 120)
+        && data.category in ['PS5', 'VR', 'Projector', 'Speaker', 'Accessory']
+        && isBoundedString(data.model, 1, 100)
+        && isBoundedString(data.serialNumber, 2, 64)
+        && isNonNegNumber(data.dailyRate)
+        && isNonNegNumber(data.weekendRate)
+        && isNonNegNumber(data.weeklyRate)
+        && isNonNegNumber(data.securityDeposit)
+        && data.status in ['available', 'rented', 'reserved', 'maintenance']
+        && data.condition in ['excellent', 'good', 'needs_service']
+        && isBoundedStringList(data.accessories, 12)
+        && isBoundedString(data.imageUrl, 0, 300)
+        && isOptionalValidId(data, 'photoMediaId')
+        && isBoundedString(data.notes, 0, 500)
+        && isNonNegNumber(data.totalRentals)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBundle(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'description', 'equipmentIds', 'discountPercent',
+          'bundleDailyRate', 'bundleDeposit', 'active', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'description', 'equipmentIds', 'discountPercent',
+          'bundleDailyRate', 'bundleDeposit', 'active', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 2, 120)
+        && isBoundedString(data.description, 0, 300)
+        && data.equipmentIds is list
+        && data.equipmentIds.size() >= 1
+        && data.equipmentIds.size() <= 10
+        && isValidId(data.equipmentIds[0])
+        && isNonNegNumber(data.discountPercent)
+        && data.discountPercent <= 100
+        && isNonNegNumber(data.bundleDailyRate)
+        && isNonNegNumber(data.bundleDeposit)
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomer(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'phone', 'email', 'address', 'idProofType',
+          'idProofNumber', 'kycVerified', 'trustStatus', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'phone', 'email', 'address', 'idProofType',
+          'idProofNumber', 'kycVerified', 'kycPhotoMediaId', 'trustStatus', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.name, 2, 100)
+        && isBoundedString(data.phone, 7, 24)
+        && isBoundedString(data.email, 0, 120)
+        && isBoundedString(data.address, 0, 300)
+        && data.idProofType in ['Aadhaar', 'Driving License', 'Passport', 'Voter ID']
+        && isBoundedString(data.idProofNumber, 4, 40)
+        && data.kycVerified is bool
+        && isOptionalValidId(data, 'kycPhotoMediaId')
+        && data.trustStatus in ['trusted', 'standard', 'flagged']
+        && isBoundedString(data.notes, 0, 400)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll([
+          'ownerId', 'invoiceNumber', 'customerId', 'customerName', 'customerPhone',
+          'equipmentIds', 'equipmentNames', 'bundleName', 'startDate', 'endDate',
+          'rentalDays', 'deliveryMode', 'deliveryAddress', 'rentalSubtotal',
+          'discountAmount', 'deliveryFee', 'taxAmount', 'lateFee', 'damageFee',
+          'totalAmount', 'amountPaid', 'paymentMethod', 'paymentStatus',
+          'securityDeposit', 'depositStatus', 'depositRefunded', 'status',
+          'accessoriesChecked', 'idVerifiedAtHandover', 'returnNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'invoiceNumber', 'customerId', 'customerName', 'customerPhone',
+          'equipmentIds', 'equipmentNames', 'bundleName', 'startDate', 'endDate',
+          'rentalDays', 'deliveryMode', 'deliveryAddress', 'rentalSubtotal',
+          'discountAmount', 'deliveryFee', 'taxAmount', 'lateFee', 'damageFee',
+          'totalAmount', 'amountPaid', 'paymentMethod', 'paymentStatus',
+          'securityDeposit', 'depositStatus', 'depositRefunded', 'status',
+          'accessoriesChecked', 'idVerifiedAtHandover', 'returnNotes',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.invoiceNumber, 4, 32)
+        && isValidId(data.customerId)
+        && isBoundedString(data.customerName, 2, 100)
+        && isBoundedString(data.customerPhone, 7, 24)
+        && data.equipmentIds is list
+        && data.equipmentIds.size() >= 1
+        && data.equipmentIds.size() <= 12
+        && isValidId(data.equipmentIds[0])
+        && isBoundedStringList(data.equipmentNames, 12)
+        && isBoundedString(data.bundleName, 0, 120)
+        && isBoundedString(data.startDate, 10, 10)
+        && isBoundedString(data.endDate, 10, 10)
+        && isNonNegNumber(data.rentalDays)
+        && data.rentalDays >= 1
+        && data.deliveryMode in ['pickup', 'delivery']
+        && isBoundedString(data.deliveryAddress, 0, 300)
+        && isNonNegNumber(data.rentalSubtotal)
+        && isNonNegNumber(data.discountAmount)
+        && isNonNegNumber(data.deliveryFee)
+        && isNonNegNumber(data.taxAmount)
+        && isNonNegNumber(data.lateFee)
+        && isNonNegNumber(data.damageFee)
+        && isNonNegNumber(data.totalAmount)
+        && isNonNegNumber(data.amountPaid)
+        && data.paymentMethod in ['UPI', 'Cash', 'Card', 'Bank Transfer']
+        && data.paymentStatus in ['paid', 'partial', 'unpaid']
+        && isNonNegNumber(data.securityDeposit)
+        && data.depositStatus in ['pending', 'held', 'refunded', 'partial_deducted']
+        && isNonNegNumber(data.depositRefunded)
+        && data.status in ['reserved', 'active', 'returned', 'cancelled']
+        && data.accessoriesChecked is bool
+        && data.idVerifiedAtHandover is bool
+        && isBoundedString(data.returnNotes, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaintenance(data) {
+      return data.keys().hasAll([
+          'ownerId', 'equipmentId', 'equipmentName', 'issueTitle', 'description',
+          'priority', 'status', 'estimatedCost', 'reportedDate', 'resolvedDate',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'equipmentId', 'equipmentName', 'issueTitle', 'description',
+          'priority', 'status', 'estimatedCost', 'reportedDate', 'resolvedDate',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.equipmentId)
+        && isBoundedString(data.equipmentName, 2, 120)
+        && isBoundedString(data.issueTitle, 2, 120)
+        && isBoundedString(data.description, 0, 500)
+        && data.priority in ['low', 'medium', 'high']
+        && data.status in ['open', 'in_progress', 'resolved']
+        && isNonNegNumber(data.estimatedCost)
+        && isBoundedString(data.reportedDate, 10, 10)
+        && isBoundedString(data.resolvedDate, 0, 10)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSettings(data) {
+      return data.keys().hasAll([
+          'ownerId', 'businessName', 'ownerName', 'phone', 'address',
+          'gstNumber', 'currencySymbol', 'taxRatePercent', 'defaultLateFeePerDay',
+          'defaultDeliveryFee', 'whatsappTemplate', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'businessName', 'ownerName', 'phone', 'address',
+          'gstNumber', 'currencySymbol', 'taxRatePercent', 'defaultLateFeePerDay',
+          'defaultDeliveryFee', 'whatsappTemplate', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isBoundedString(data.businessName, 2, 100)
+        && isBoundedString(data.ownerName, 2, 100)
+        && isBoundedString(data.phone, 7, 24)
+        && isBoundedString(data.address, 0, 250)
+        && isBoundedString(data.gstNumber, 0, 32)
+        && isBoundedString(data.currencySymbol, 1, 5)
+        && isNonNegNumber(data.taxRatePercent)
+        && data.taxRatePercent <= 50
+        && isNonNegNumber(data.defaultLateFeePerDay)
+        && isNonNegNumber(data.defaultDeliveryFee)
+        && isBoundedString(data.whatsappTemplate, 0, 500)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'bookingId', 'amount', 'method', 'note', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'bookingId', 'amount', 'method', 'note', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.bookingId)
+        && isNonNegNumber(data.amount)
+        && data.amount > 0
+        && data.method in ['UPI', 'Cash', 'Card', 'Bank Transfer']
+        && isBoundedString(data.note, 0, 200)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMedia(data) {
+      return data.keys().hasAll([
+          'ownerId', 'kind', 'dataUrl', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'kind', 'dataUrl', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.kind in ['equipment', 'kyc']
+        && isBoundedString(data.dataUrl, 24, 120000)
+        && data.dataUrl.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+
+    match /equipment/{equipmentId} {
+      allow get: if isSignedIn() && isValidId(equipmentId) && isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(equipmentId)
+        && isValidEquipment(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(equipmentId)
+        && isValidEquipment(incoming())
+        && isOwner(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Edit equipment catalog details & custom photo reference
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'assetTag', 'name', 'category', 'model', 'serialNumber',
+            'dailyRate', 'weekendRate', 'weeklyRate', 'securityDeposit',
+            'status', 'condition', 'accessories', 'imageUrl', 'photoMediaId', 'notes', 'updatedAt'
+          ]) ||
+          // Action 2: Lifecycle status & rental count sync
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'condition', 'totalRentals', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(equipmentId) && isOwner(existing());
+    }
+
+    match /bundles/{bundleId} {
+      allow get: if isSignedIn() && isValidId(bundleId) && isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(bundleId)
+        && isValidBundle(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(bundleId)
+        && isValidBundle(incoming())
+        && isOwner(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'equipmentIds', 'discountPercent',
+          'bundleDailyRate', 'bundleDeposit', 'active', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(bundleId) && isOwner(existing());
+    }
+
+    match /customers/{customerId} {
+      allow get: if isSignedIn() && isValidId(customerId) && isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(customerId)
+        && isValidCustomer(incoming())
+        && isOwner(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update customer profile, KYC details & photo reference
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'phone', 'email', 'address', 'idProofType',
+            'idProofNumber', 'kycVerified', 'kycPhotoMediaId', 'trustStatus', 'notes', 'updatedAt'
+          ]) ||
+          // Action 2: Quick KYC or Trust toggle
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'kycVerified', 'trustStatus', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(customerId) && isOwner(existing());
+    }
+
+    match /bookings/{bookingId} {
+      allow get: if isSignedIn() && isValidId(bookingId) && isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/customers/$(incoming().customerId))
+        && get(/databases/$(database)/documents/customers/$(incoming().customerId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified()
+        && isValidId(bookingId)
+        && isValidBooking(incoming())
+        && isOwner(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().customerId == existing().customerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !(existing().status in ['returned', 'cancelled'])
+        && (
+          // Action 1: Handover / Dispatch (reserved -> active)
+          (
+            existing().status == 'reserved'
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'depositStatus', 'accessoriesChecked', 'idVerifiedAtHandover', 'updatedAt'
+            ])
+          ) ||
+          // Action 2: Return Inspection & Settlement (active -> returned)
+          (
+            existing().status == 'active'
+            && incoming().status == 'returned'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'lateFee', 'damageFee', 'totalAmount', 'amountPaid',
+              'paymentStatus', 'depositStatus', 'depositRefunded',
+              'accessoriesChecked', 'returnNotes', 'updatedAt'
+            ])
+          ) ||
+          // Action 3: Record Payment
+          (
+            incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'amountPaid', 'paymentMethod', 'paymentStatus', 'depositStatus', 'updatedAt'
+            ])
+          ) ||
+          // Action 4: Extend Dates or Edit Active/Reserved Booking
+          (
+            incoming().status == existing().status
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'endDate', 'rentalDays', 'rentalSubtotal', 'discountAmount', 'taxAmount',
+              'totalAmount', 'paymentStatus', 'deliveryAddress', 'updatedAt'
+            ])
+          ) ||
+          // Action 5: Cancel Reservation
+          (
+            existing().status == 'reserved'
+            && incoming().status == 'cancelled'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'depositStatus', 'depositRefunded', 'returnNotes', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerified()
+        && isValidId(bookingId)
+        && isOwner(existing())
+        && existing().status == 'cancelled';
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isSignedIn() && isValidId(paymentId) && isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/bookings/$(incoming().bookingId))
+        && get(/databases/$(database)/documents/bookings/$(incoming().bookingId)).data.ownerId == request.auth.uid;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /media/{mediaId} {
+      allow get: if isSignedIn() && isValidId(mediaId) && isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(mediaId)
+        && isValidMedia(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(mediaId) && isOwner(existing());
+    }
+
+    match /maintenance/{ticketId} {
+      allow get: if isSignedIn() && isValidId(ticketId) && isOwner(existing());
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(ticketId)
+        && isValidMaintenance(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/equipment/$(incoming().equipmentId))
+        && get(/databases/$(database)/documents/equipment/$(incoming().equipmentId)).data.ownerId == request.auth.uid;
+      allow update: if isVerified()
+        && isValidId(ticketId)
+        && isValidMaintenance(incoming())
+        && isOwner(existing())
+        && incoming().ownerId == existing().ownerId
+        && incoming().equipmentId == existing().equipmentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && existing().status != 'resolved'
+        && (
+          // Action 1: Update ticket progress or resolve
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'priority', 'estimatedCost', 'description', 'resolvedDate', 'updatedAt'
+          ])
+        );
+      allow delete: if isVerified() && isValidId(ticketId) && isOwner(existing());
+    }
+
+    match /settings/{ownerId} {
+      allow get: if isSignedIn() && isValidId(ownerId) && ownerId == request.auth.uid;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(ownerId)
+        && ownerId == request.auth.uid
+        && isValidSettings(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(ownerId)
+        && ownerId == request.auth.uid
+        && isValidSettings(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessName', 'ownerName', 'phone', 'address', 'gstNumber',
+          'currencySymbol', 'taxRatePercent', 'defaultLateFeePerDay',
+          'defaultDeliveryFee', 'whatsappTemplate', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "GearVault",
+  "description": "Complete rental business management software for PS5 consoles, VR headsets, 4K projectors, party speakers, combo packages, bookings, KYC, invoicing, and maintenance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,314 @@
+{
+  "entities": {
+    "EquipmentItem": {
+      "title": "EquipmentItem",
+      "description": "Physical rental unit such as a PS5 console, VR headset, 4K projector, party speaker, or accessory.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assetTag": { "type": "string", "minLength": 2, "maxLength": 32 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["PS5", "VR", "Projector", "Speaker", "Accessory"] },
+        "model": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "serialNumber": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "dailyRate": { "type": "number" },
+        "weekendRate": { "type": "number" },
+        "weeklyRate": { "type": "number" },
+        "securityDeposit": { "type": "number" },
+        "status": { "type": "string", "enum": ["available", "rented", "reserved", "maintenance"] },
+        "condition": { "type": "string", "enum": ["excellent", "good", "needs_service"] },
+        "accessories": { "type": "array", "description": "Included items checklist, max 12 items" },
+        "imageUrl": { "type": "string", "maxLength": 300 },
+        "photoMediaId": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "totalRentals": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "assetTag",
+        "name",
+        "category",
+        "model",
+        "serialNumber",
+        "dailyRate",
+        "weekendRate",
+        "weeklyRate",
+        "securityDeposit",
+        "status",
+        "condition",
+        "accessories",
+        "imageUrl",
+        "notes",
+        "totalRentals",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RentalBundle": {
+      "title": "RentalBundle",
+      "description": "Pre-configured combo rental package combining multiple equipment categories at a discounted bundle rate.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 300 },
+        "equipmentIds": { "type": "array", "description": "Included equipment document IDs, max 10 items" },
+        "discountPercent": { "type": "number" },
+        "bundleDailyRate": { "type": "number" },
+        "bundleDeposit": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "description",
+        "equipmentIds",
+        "discountPercent",
+        "bundleDailyRate",
+        "bundleDeposit",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Rental customer profile with PII and KYC identity verification details strictly scoped to business owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 300 },
+        "idProofType": { "type": "string", "enum": ["Aadhaar", "Driving License", "Passport", "Voter ID"] },
+        "idProofNumber": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "kycVerified": { "type": "boolean" },
+        "kycPhotoMediaId": { "type": "string", "maxLength": 128 },
+        "trustStatus": { "type": "string", "enum": ["trusted", "standard", "flagged"] },
+        "notes": { "type": "string", "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "phone",
+        "email",
+        "address",
+        "idProofType",
+        "idProofNumber",
+        "kycVerified",
+        "trustStatus",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Booking": {
+      "title": "Booking",
+      "description": "Rental order tracking equipment, dates, pricing, deposit ledger, handover, and return inspection.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "invoiceNumber": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "customerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "customerPhone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "equipmentIds": { "type": "array", "description": "Booked equipment IDs, max 12 items" },
+        "equipmentNames": { "type": "array", "description": "Snapshot names of booked gear, max 12 items" },
+        "bundleName": { "type": "string", "maxLength": 120 },
+        "startDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "endDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "rentalDays": { "type": "number" },
+        "deliveryMode": { "type": "string", "enum": ["pickup", "delivery"] },
+        "deliveryAddress": { "type": "string", "maxLength": 300 },
+        "rentalSubtotal": { "type": "number" },
+        "discountAmount": { "type": "number" },
+        "deliveryFee": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "lateFee": { "type": "number" },
+        "damageFee": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "amountPaid": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["UPI", "Cash", "Card", "Bank Transfer"] },
+        "paymentStatus": { "type": "string", "enum": ["paid", "partial", "unpaid"] },
+        "securityDeposit": { "type": "number" },
+        "depositStatus": { "type": "string", "enum": ["pending", "held", "refunded", "partial_deducted"] },
+        "depositRefunded": { "type": "number" },
+        "status": { "type": "string", "enum": ["reserved", "active", "returned", "cancelled"] },
+        "accessoriesChecked": { "type": "boolean" },
+        "idVerifiedAtHandover": { "type": "boolean" },
+        "returnNotes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "invoiceNumber",
+        "customerId",
+        "customerName",
+        "customerPhone",
+        "equipmentIds",
+        "equipmentNames",
+        "bundleName",
+        "startDate",
+        "endDate",
+        "rentalDays",
+        "deliveryMode",
+        "deliveryAddress",
+        "rentalSubtotal",
+        "discountAmount",
+        "deliveryFee",
+        "taxAmount",
+        "lateFee",
+        "damageFee",
+        "totalAmount",
+        "amountPaid",
+        "paymentMethod",
+        "paymentStatus",
+        "securityDeposit",
+        "depositStatus",
+        "depositRefunded",
+        "status",
+        "accessoriesChecked",
+        "idVerifiedAtHandover",
+        "returnNotes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MaintenanceTicket": {
+      "title": "MaintenanceTicket",
+      "description": "Service, cleaning, or damage repair ticket for a piece of rental equipment.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "equipmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "equipmentName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "issueTitle": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved"] },
+        "estimatedCost": { "type": "number" },
+        "reportedDate": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "resolvedDate": { "type": "string", "maxLength": 10 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "equipmentId",
+        "equipmentName",
+        "issueTitle",
+        "description",
+        "priority",
+        "status",
+        "estimatedCost",
+        "reportedDate",
+        "resolvedDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BusinessSettings": {
+      "title": "BusinessSettings",
+      "description": "Per-owner store profile, tax rate, late fee policy, and WhatsApp message template.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 24 },
+        "address": { "type": "string", "maxLength": 250 },
+        "gstNumber": { "type": "string", "maxLength": 32 },
+        "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 5 },
+        "taxRatePercent": { "type": "number" },
+        "defaultLateFeePerDay": { "type": "number" },
+        "defaultDeliveryFee": { "type": "number" },
+        "whatsappTemplate": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "businessName",
+        "ownerName",
+        "phone",
+        "address",
+        "gstNumber",
+        "currencySymbol",
+        "taxRatePercent",
+        "defaultLateFeePerDay",
+        "defaultDeliveryFee",
+        "whatsappTemplate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentReceipt": {
+      "title": "PaymentReceipt",
+      "description": "Append-only post-return settlement receipt linked to a booking so returned bookings remain terminally locked.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "bookingId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "amount": { "type": "number" },
+        "method": { "type": "string", "enum": ["UPI", "Cash", "Card", "Bank Transfer"] },
+        "note": { "type": "string", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "bookingId", "amount", "method", "note", "createdAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Write-once compressed thumbnail image uploaded for an equipment unit or customer KYC ID proof.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "kind": { "type": "string", "enum": ["equipment", "kyc"] },
+        "dataUrl": { "type": "string", "minLength": 24, "maxLength": 120000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "kind", "dataUrl", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/equipment/{equipmentId}": {
+      "schema": { "$ref": "#/entities/EquipmentItem" },
+      "description": "Physical gaming and AV equipment units owned by the business."
+    },
+    "/bundles/{bundleId}": {
+      "schema": { "$ref": "#/entities/RentalBundle" },
+      "description": "Pre-configured combo rental packages."
+    },
+    "/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Private customer CRM and KYC records accessible only to the business owner."
+    },
+    "/bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/Booking" },
+      "description": "Rental bookings, schedules, invoices, and return inspections."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentReceipt" },
+      "description": "Append-only post-return settlement receipts linked to owner bookings."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Owner-scoped compressed equipment and customer KYC photo uploads."
+    },
+    "/maintenance/{ticketId}": {
+      "schema": { "$ref": "#/entities/MaintenanceTicket" },
+      "description": "Equipment maintenance and repair tickets."
+    },
+    "/settings/{ownerId}": {
+      "schema": { "$ref": "#/entities/BusinessSettings" },
+      "description": "Store profile and billing policy settings per authenticated owner."
+    }
+  }
+}
